@@ -22,16 +22,20 @@
  <div class="panel metric"><small>TIME</small><b id="time">00:00</b></div>
  <div class="panel metric"><small>BEST LAP</small><b id="best">--:--</b></div>
 </div>
-<div id="rightHud" class="panel"><div id="lap">LAP 1 / 3</div><div id="position">P1 / 4</div><small id="status">PRACTICE RACE</small></div>
+<div id="rightHud" class="panel"><div id="lap">LAP 1 / 8</div><div id="position">P1 / 4</div><div id="coins" style="color:#ffcf70;font-weight:900">◆ 0</div><small id="status">PRACTICE RACE</small></div>
 <div id="toast"></div>
 <div id="menu"><div class="menuCard">
  <div class="eyebrow">NEXT-GEN BROWSER RACING</div><h1>FORMULA<br><span>RUSH.</span></h1>
  <p class="sub">Race the circuit. Chase the podium. Use your boost wisely and beat the grid in a fast 3D formula racing experience.</p>
- <button class="btn" id="start">START RACE</button><button class="btn secondary" id="practice">FREE DRIVE</button>
+ <div style="display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap">
+<label style="flex:1;min-width:110px;color:#c5d0df;font-size:11px">DIFFICULTY<select id="difficulty" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:8px;background:#17283d;color:white;border:1px solid #ffffff30"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+<label style="flex:1;min-width:100px;color:#c5d0df;font-size:11px">LAPS<select id="laps" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:8px;background:#17283d;color:white;border:1px solid #ffffff30"><option>5</option><option selected>8</option></select></label>
+<label style="flex:1;min-width:110px;color:#c5d0df;font-size:11px">TRACK<select id="track" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:8px;background:#17283d;color:white;border:1px solid #ffffff30"><option value="stadium">Stadium</option><option value="desert">Desert</option><option value="city">City</option></select></label>
+</div><button class="btn" id="start">START RACE</button><button class="btn secondary" id="practice">FREE DRIVE</button>
  <div class="tips"><span class="pill">WASD / ARROWS</span><span class="pill">SPACE = NITRO</span><span class="pill">MOBILE TOUCH CONTROLS</span><span class="pill">3 LAPS</span></div>
  <p class="sub" style="font-size:11px;margin:18px 0 0">Online room connects automatically when the server is available. AI rivals are available in every race.</p>
 </div></div>
-<div id="controls"><div class="cluster"><button class="ctrl" data-k="left">◀</button><button class="ctrl" data-k="right">▶</button></div><div class="cluster"><button class="ctrl nitro" data-k="nitro">NITRO</button><button class="ctrl" data-k="brake">▼</button><button class="ctrl gas" data-k="gas">▲</button></div></div>
+<div id="controls"><div class="cluster"><button class="ctrl" data-k="left">◀</button><button class="ctrl" data-k="right">▶</button></div><div class="cluster" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:58%"><button class="ctrl nitro" data-action="camera">CAM</button><button class="ctrl nitro" data-action="gear">GEAR</button><button class="ctrl nitro" data-action="reverse">REV</button><button class="ctrl nitro" data-action="horn">HORN</button><button class="ctrl nitro" data-action="engine">ENGINE</button><button class="ctrl nitro" data-k="nitro">NITRO</button><button class="ctrl" data-k="brake">▼</button><button class="ctrl gas" data-k="gas">▲</button></div></div>
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -65,25 +69,38 @@ part(new THREE.BoxGeometry(.7,.1,.14),mat(0xffffff),-.55,.69,-4);part(new THREE.
 const player=makeCar(0xff3048);scene.add(player);
 const ai=[{car:makeCar(0x168bff),a:.08,v:.010,offset:-2.4},{car:makeCar(0xffd12e),a:.16,v:.0096,offset:2.4},{car:makeCar(0xeeeeee),a:.24,v:.0092,offset:-4.3}];ai.forEach(o=>scene.add(o.car));
 const keys={},socket=window.io?io():null;let myId=null,remotes={},race=false,free=false,angle=0,speed=0,boost=100,lap=1,completedLaps=0,elapsed=0,best=Infinity,lastLap=0,finished=false;
+let totalLaps=8,cameraMode=0,engineOn=true,reverse=false,gear=1,coins=Number(localStorage.getItem('fr_coins')||0),difficulty='medium',audioCtx=null;
+$('#coins').textContent='◆ '+coins;
 if(socket){socket.on('connect',()=>{myId=socket.id;$('#status').textContent='ONLINE ROOM'});socket.on('state',s=>{remotes=s});socket.on('disconnect',()=>$('#status').textContent='LOCAL RACE')};if(!socket)$('#status').textContent='LOCAL RACE';
 function set(k,v){keys[k]=v}addEventListener('keydown',e=>{const k=e.key.toLowerCase();set(k,true);if(k===' ')e.preventDefault()});addEventListener('keyup',e=>set(e.key.toLowerCase(),false));
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.action;
+if(a==='camera'){cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HIGH CAMERA','COCKPIT CAMERA'][cameraMode]);}
+if(a==='gear'){gear=Math.min(8,gear+1);toast('GEAR '+gear);}
+if(a==='reverse'){reverse=!reverse;toast(reverse?'REVERSE GEAR':'DRIVE GEAR');}
+if(a==='engine'){engineOn=!engineOn;if(!engineOn)speed=0;toast(engineOn?'ENGINE STARTED':'ENGINE OFF');}
+if(a==='horn'){try{audioCtx=audioCtx||new AudioContext();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=390;g.gain.value=.12;o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.28);}catch(e){}}
+}));
 document.querySelectorAll('.ctrl').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(k,true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>set(k,false)))});
 function place(obj,a,r=R){obj.position.set(Math.cos(a)*r,.05,Math.sin(a)*r);obj.rotation.y=-a-Math.PI/2}
 function clock(t){const m=Math.floor(t/60),s=Math.floor(t%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
-function begin(isFree){free=isFree;race=true;$('#menu').style.display='none';$('#hud').style.display='flex';$('#rightHud').style.display='block';$('#controls').style.display='flex';elapsed=0;lastLap=0;lap=1;completedLaps=0;finished=false;toast(isFree?'FREE DRIVE — ENJOY THE CIRCUIT':'LIGHTS OUT — GOOD LUCK!');}
+function begin(isFree){free=isFree;race=true;totalLaps=Number($('#laps').value);difficulty=$('#difficulty').value;reverse=false;engineOn=true;gear=1;$('#menu').style.display='none';$('#hud').style.display='flex';$('#rightHud').style.display='block';$('#controls').style.display='flex';elapsed=0;lastLap=0;lap=1;completedLaps=0;finished=false;$('#lap').textContent=isFree?'FREE DRIVE':'LAP 1 / '+totalLaps;toast(isFree?'FREE DRIVE — ENJOY THE CIRCUIT':'LIGHTS OUT — GOOD LUCK!');}
 $('#start').onclick=()=>begin(false);$('#practice').onclick=()=>begin(true);
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display='none',2200)}
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clockDelta(),.05);
-if(race&&!finished){elapsed+=dt;const gas=keys.w||keys.arrowup||keys.gas,brake=keys.s||keys.arrowdown||keys.brake,left=keys.a||keys.arrowleft||keys.left,right=keys.d||keys.arrowright||keys.right,nitro=keys[' ']||keys.nitro;
-const boosting=nitro&&boost>0&&gas;const accel=boosting?.00018:.000105;speed+=(gas?accel:0)-(brake?.00022:0)-speed*.0015;speed=Math.max(0,Math.min(boosting?.036:.027,speed));if(boosting)boost=Math.max(0,boost-28*dt);else boost=Math.min(100,boost+9*dt);
+if(race&&!finished){elapsed+=dt;const gas=engineOn&&(keys.w||keys.arrowup||keys.gas),brake=keys.s||keys.arrowdown||keys.brake,left=keys.a||keys.arrowleft||keys.left,right=keys.d||keys.arrowright||keys.right,nitro=keys[' ']||keys.nitro;
+const boosting=nitro&&boost>0&&gas;const accel=boosting?.00018:.000105;speed+=(gas?(reverse?-.000075:accel):0)-(brake?.00022:0)-speed*.0015;if(reverse&&speed>0)speed=Math.max(0,speed-.0003);speed=Math.max(-.012,Math.min(boosting?.036:.027,speed));if(boosting)boost=Math.max(0,boost-28*dt);else boost=Math.min(100,boost+9*dt);
 const steer=(right?1:0)-(left?1:0);angle+=speed*steer*.95;angle+=speed/R;
-place(player,angle,R+Math.max(-5,Math.min(5,(steer*speed*65))));const crossed=Math.floor(angle/(Math.PI*2));if(crossed>completedLaps){completedLaps=crossed;lap++;const lapTime=elapsed-lastLap;lastLap=elapsed;best=Math.min(best,lapTime);$('#best').textContent=clock(best);if(lap>3&&!free){finished=true;toast('🏁 FINISH! RACE COMPLETE');$('#menu').style.display='grid';$('#menu .eyebrow').textContent='CHEQUERED FLAG';$('#menu h1').innerHTML='RACE<br><span>COMPLETE.</span>';$('#menu .sub').textContent='Your race time: '+clock(elapsed)+'. Hit Start Race to race again.';$('#start').textContent='RACE AGAIN';$('#practice').textContent='FREE DRIVE';}}
-ai.forEach(o=>{o.a+=o.v*(1+Math.sin(elapsed*.7)*.025);place(o.car,o.a,R+o.offset)});
-$('#speed').textContent=Math.round(speed*3.6);$('#time').textContent=clock(elapsed);$('#lap').textContent=free?'FREE DRIVE':'LAP '+Math.min(lap,3)+' / 3';const p=1+ai.filter(o=>o.a>angle).length;$('#position').textContent='P'+Math.min(4,p)+' / 4';
+place(player,angle,R+Math.max(-5,Math.min(5,(steer*speed*65))));const crossed=Math.floor(angle/(Math.PI*2));if(crossed>completedLaps){completedLaps=crossed;lap++;const lapTime=elapsed-lastLap;lastLap=elapsed;best=Math.min(best,lapTime);$('#best').textContent=clock(best);if(lap>totalLaps&&!free){finished=true;const reward=lap<=totalLaps+1?({easy:100,medium:200,hard:350}[difficulty]):100;coins+=reward;localStorage.setItem('fr_coins',coins);$('#coins').textContent='◆ '+coins;toast('🏁 FINISH! +'+reward+' COINS');$('#menu').style.display='grid';$('#menu .eyebrow').textContent='CHEQUERED FLAG';$('#menu h1').innerHTML='RACE<br><span>COMPLETE.</span>';$('#menu .sub').textContent='Your race time: '+clock(elapsed)+'. Reward: '+reward+' coins. Total coins: '+coins+'.';$('#start').textContent='RACE AGAIN';$('#practice').textContent='FREE DRIVE';}}
+ai.forEach((o,i)=>{const factor=difficulty==='easy'?.72:difficulty==='hard'?1.22:1;o.a+=o.v*factor*(1+Math.sin(elapsed*.7+i)*.025);place(o.car,o.a,R+o.offset)});
+$('#speed').textContent=Math.round(speed*3.6);$('#time').textContent=clock(elapsed);$('#lap').textContent=free?'FREE DRIVE':'LAP '+Math.min(lap,totalLaps)+' / '+totalLaps;const p=1+ai.filter(o=>o.a>angle).length;$('#position').textContent='P'+Math.min(4,p)+' / 4';
 if(socket&&socket.connected)socket.emit('drive',{x:player.position.x,z:player.position.z,rot:player.rotation.y,color:0xff3048});
 }
 for(const [id,p] of Object.entries(remotes)){if(id===myId)continue;if(!p.mesh){p.mesh=makeCar(0x23d5a5);scene.add(p.mesh)}p.mesh.position.set(p.x||0,.05,p.z||0);p.mesh.rotation.y=p.rot||0}
-const behind=new THREE.Vector3(player.position.x-Math.cos(angle)*12,7.5,player.position.z-Math.sin(angle)*12);camera.position.lerp(behind,.085);camera.lookAt(player.position.x,1,player.position.z);renderer.render(scene,camera)}
+let target;
+if(cameraMode===1)target=new THREE.Vector3(player.position.x+2,19,player.position.z+2);
+else if(cameraMode===2)target=new THREE.Vector3(player.position.x+Math.cos(angle)*1.0,1.65,player.position.z+Math.sin(angle)*1.0);
+else target=new THREE.Vector3(player.position.x-Math.cos(angle)*12,7.5,player.position.z-Math.sin(angle)*12);
+camera.position.lerp(target,.085);camera.lookAt(player.position.x+(cameraMode===2?Math.cos(angle)*12:0),cameraMode===2?1.6:1,player.position.z+(cameraMode===2?Math.sin(angle)*12:0));renderer.render(scene,camera)}
 let previous=performance.now();function clockDelta(){const n=performance.now(),d=(n-previous)/1000;previous=n;return d}
 place(player,0);camera.position.set(0,9,-62);camera.lookAt(0,0,0);loop();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
