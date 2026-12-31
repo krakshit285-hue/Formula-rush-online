@@ -79,11 +79,11 @@ if(track==='stadium'){
   // Instanced spectators: separate heads and coloured torsos, varied like a packed grandstand
   const count=720,torsoGeo=new THREE.CapsuleGeometry(.19,.48,3,6),headGeo=new THREE.SphereGeometry(.16,8,6);
   const palettes=[0xe8e8e8,0xe23b4e,0x267bd5,0xf0c33d,0x35a879,0x343d52,0xd68a55,0x8b6ac8];
-  const torsoMeshes=palettes.map(c=>{const im=new THREE.InstancedMesh(torsoGeo,mat(c,.9),count);trackGroup.add(im);return im});
+  const torsoMeshes=palettes.map(c=>{const im=new THREE.InstancedMesh(torsoGeo,mat(c,.9),Math.ceil(count/palettes.length));trackGroup.add(im);return im});
   const headMesh=new THREE.InstancedMesh(headGeo,mat(0xd8a47c,.9),count);trackGroup.add(headMesh);
   const dummy=new THREE.Object3D();
   for(let n=0;n<count;n++){const row=n%7,col=Math.floor(n/7),x=-62+col*.62+(Math.sin(n*12.3)*.18),z=side*(68+row*2.0),y=2.0+row*1.45;
-   dummy.position.set(x,y,z);dummy.rotation.set(0,Math.sin(n*2.1)*.1,0);dummy.updateMatrix();torsoMeshes[n%palettes.length].setMatrixAt(n,dummy.matrix);
+   dummy.position.set(x,y,z);dummy.rotation.set(0,Math.sin(n*2.1)*.1,0);dummy.updateMatrix();torsoMeshes[n%palettes.length].setMatrixAt(Math.floor(n/palettes.length),dummy.matrix);
    dummy.position.set(x,y+.48,z);dummy.scale.setScalar(1);dummy.updateMatrix();headMesh.setMatrixAt(n,dummy.matrix);
   }
   torsoMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);headMesh.instanceMatrix.needsUpdate=true;
