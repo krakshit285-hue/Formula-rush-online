@@ -79,7 +79,7 @@ const boosting=nitro&&boost>0&&gas;const accel=boosting?.00018:.000105;speed+=(g
 const steer=(right?1:0)-(left?1:0);angle+=speed*steer*.95;angle+=speed/R;
 place(player,angle,R+Math.max(-5,Math.min(5,(steer*speed*65))));const crossed=Math.floor(angle/(Math.PI*2));if(crossed>completedLaps){completedLaps=crossed;lap++;const lapTime=elapsed-lastLap;lastLap=elapsed;best=Math.min(best,lapTime);$('#best').textContent=clock(best);if(lap>3&&!free){finished=true;toast('🏁 FINISH! RACE COMPLETE');$('#menu').style.display='grid';$('#menu .eyebrow').textContent='CHEQUERED FLAG';$('#menu h1').innerHTML='RACE<br><span>COMPLETE.</span>';$('#menu .sub').textContent='Your race time: '+clock(elapsed)+'. Hit Start Race to race again.';$('#start').textContent='RACE AGAIN';$('#practice').textContent='FREE DRIVE';}}
 ai.forEach(o=>{o.a+=o.v*(1+Math.sin(elapsed*.7)*.025);place(o.car,o.a,R+o.offset)});
-$('#speed').textContent=Math.round(speed*950);$('#time').textContent=clock(elapsed);$('#lap').textContent=free?'FREE DRIVE':'LAP '+Math.min(lap,3)+' / 3';const p=1+ai.filter(o=>o.a>angle).length;$('#position').textContent='P'+Math.min(4,p)+' / 4';
+$('#speed').textContent=Math.round(speed*3.6);$('#time').textContent=clock(elapsed);$('#lap').textContent=free?'FREE DRIVE':'LAP '+Math.min(lap,3)+' / 3';const p=1+ai.filter(o=>o.a>angle).length;$('#position').textContent='P'+Math.min(4,p)+' / 4';
 if(socket&&socket.connected)socket.emit('drive',{x:player.position.x,z:player.position.z,rot:player.rotation.y,color:0xff3048});
 }
 for(const [id,p] of Object.entries(remotes)){if(id===myId)continue;if(!p.mesh){p.mesh=makeCar(0x23d5a5);scene.add(p.mesh)}p.mesh.position.set(p.x||0,.05,p.z||0);p.mesh.rotation.y=p.rot||0}
