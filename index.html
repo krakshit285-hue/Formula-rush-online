@@ -26,12 +26,45 @@ try{upgrade=JSON.parse(localStorage.getItem('fr_upgrades')||'{"engine":0,"speed"
 const socket=window.io?io():null;let myId=null,remote={};if(socket){socket.on('connect',()=>{myId=socket.id;$('#net').textContent='ONLINE ROOM'});socket.on('state',s=>remote=s);socket.on('disconnect',()=>$('#net').textContent='AI GRID')}
 const trackGroup=new THREE.Group();scene.add(trackGroup);let player,ai=[];
 function addMesh(parent,geo,material,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-function carModel(color){const g=new THREE.Group(),paint=mat(color,.24,.62),rubber=mat(0x090d12,.95),carbon=mat(0x171d26,.5,.25);addMesh(g,new THREE.BoxGeometry(1.85,.42,3.1),paint,0,.64,0);addMesh(g,new THREE.ConeGeometry(.55,2.8,4),paint,0,.62,-2.65,0,Math.PI/4);addMesh(g,new THREE.BoxGeometry(2.95,.12,.48),carbon,0,.56,-3.45);addMesh(g,new THREE.BoxGeometry(2.95,.16,.55),paint,0,.9,1.78);addMesh(g,new THREE.BoxGeometry(.13,.48,1.1),paint,-1.42,.75,1.75);addMesh(g,new THREE.BoxGeometry(.13,.48,1.1),paint,1.42,.75,1.75);addMesh(g,new THREE.SphereGeometry(.55,20,14),M.glass,0,1.03,-.35,0,0,0,1,.72,1.35);addMesh(g,new THREE.BoxGeometry(.22,.18,.55),carbon,0,1.08,.1);
-const wheels=[];for(const x of [-1.03,1.03])for(const z of [-1.55,1.5]){const w=addMesh(g,new THREE.CylinderGeometry(.43,.43,.31,20),rubber,x,.48,z,0,0,Math.PI/2);wheels.push(w);addMesh(g,new THREE.CylinderGeometry(.19,.19,.33,16),M.metal,x,.48,z,0,0,Math.PI/2)}
-// cockpit details visible from cockpit view
-addMesh(g,new THREE.BoxGeometry(.08,.35,1.15),carbon,-.48,1.0,-.3,0,0,-.18);addMesh(g,new THREE.BoxGeometry(.08,.35,1.15),carbon,.48,1.0,-.3,0,0,.18);
-const wheel=addMesh(g,new THREE.TorusGeometry(.31,.045,8,24),carbon,0,1.18,.45,Math.PI/2);addMesh(g,new THREE.CylinderGeometry(.055,.055,.08,12),M.metal,0,1.18,.45,Math.PI/2);
-return {group:g,wheels,steer:wheel}}
+function carModel(color){
+ const g=new THREE.Group(),paint=mat(color,.2,.72),carbon=mat(0x101820,.38,.42),rubber=mat(0x080b10,.96),rim=mat(0x9aa8b5,.24,.88),glass=mat(0x071b2b,.13,.72);
+ // Sculpted tapered monocoque with a pointed F1 nose
+ const slices=[[-3.65,.10,.64],[-3.05,.19,.68],[-2.35,.30,.72],[-1.55,.48,.73],[-.55,.72,.78],[.55,.83,.77],[1.55,.76,.68],[2.05,.68,.62]];
+ const verts=[],idx=[];
+ for(const [z,w,y] of slices) verts.push(-w,.42,z,w,.42,z,-w,y,z,w,y,z);
+ for(let i=0;i<slices.length-1;i++){let a=i*4,b=a+4;idx.push(a,a+1,b+1,a,b+1,b,a+2,b+3,a+3,a+2,b+2,b+3,a,a+2,b+2,a,b+2,b,a+1,b+1,b+3,a+1,b+3,a+3)}
+ const body=new THREE.BufferGeometry();body.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));body.setIndex(idx);body.computeVertexNormals();g.add(new THREE.Mesh(body,paint));
+ // Front and rear wings, carbon endplates and detailed sidepods
+ addMesh(g,new THREE.BoxGeometry(3.55,.13,.48),carbon,0,.48,-3.25);
+ addMesh(g,new THREE.BoxGeometry(3.45,.12,.42),paint,0,.61,-3.18);
+ for(const x of [-1.58,1.58]){addMesh(g,new THREE.BoxGeometry(.12,.52,.48),paint,x,.72,-3.2);addMesh(g,new THREE.BoxGeometry(.11,.48,.42),carbon,x,.72,1.82)}
+ addMesh(g,new THREE.BoxGeometry(3.15,.16,.52),carbon,0,1.22,1.9);
+ addMesh(g,new THREE.BoxGeometry(3.0,.12,.38),paint,0,1.35,1.88);
+ addMesh(g,new THREE.BoxGeometry(.17,.65,.16),carbon,-1.18,.9,1.82);addMesh(g,new THREE.BoxGeometry(.17,.65,.16),carbon,1.18,.9,1.82);
+ for(const x of [-.94,.94]){addMesh(g,new THREE.BoxGeometry(.62,.38,1.65),paint,x,.68,.1);addMesh(g,new THREE.BoxGeometry(.66,.09,.95),carbon,x,.48,-.1);addMesh(g,new THREE.BoxGeometry(.12,.24,.72),carbon,x*1.2,.76,-.55)}
+ // Cockpit tub, dark windscreen, driver helmet and halo safety structure
+ addMesh(g,new THREE.CylinderGeometry(.54,.67,.2,24),carbon,0,.86,-.55,Math.PI/2);
+ addMesh(g,new THREE.SphereGeometry(.49,24,16),glass,0,1.0,-.72,0,0,0,1,.45,1.35);
+ addMesh(g,new THREE.SphereGeometry(.25,20,16),mat(0xf0c52c,.28,.45),0,1.16,-.35);
+ addMesh(g,new THREE.BoxGeometry(.22,.12,.25),carbon,0,1.14,-.1);
+ const haloCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.62,.88,-.9),new THREE.Vector3(-.58,1.55,-.78),new THREE.Vector3(-.34,1.72,-.45),new THREE.Vector3(0,1.76,-.36),new THREE.Vector3(.34,1.72,-.45),new THREE.Vector3(.58,1.55,-.78),new THREE.Vector3(.62,.88,-.9)]);
+ addMesh(g,new THREE.TubeGeometry(haloCurve,28,.045,8,false),mat(0xd6dde4,.3,.8),0,0,0);
+ // Four slick tyres, brake discs, hubs and visible suspension arms
+ const wheels=[];
+ for(const x of [-1.12,1.12])for(const z of [-2.12,1.55]){
+  const front=z<0,rad=front?.48:.55,tyre=addMesh(g,new THREE.CylinderGeometry(rad,rad,.34,32),rubber,x,.48,z,0,0,Math.PI/2);wheels.push(tyre);
+  addMesh(g,new THREE.CylinderGeometry(rad*.62,rad*.62,.355,24),rim,x,.48,z,0,0,Math.PI/2);
+  addMesh(g,new THREE.CylinderGeometry(rad*.28,rad*.28,.37,16),carbon,x,.48,z,0,0,Math.PI/2);
+  for(let s=0;s<8;s++){const a=s*Math.PI/4;addMesh(g,new THREE.BoxGeometry(.055,.32,.045),rim,x+Math.sin(a)*rad*.39,.48+Math.cos(a)*rad*.39,z,0,0,Math.PI/2)}
+  addMesh(g,new THREE.TorusGeometry(rad*.83,.025,6,32),mat(0xb91e32,.8),x+(x>0?.18:-.18),.48,z,0,0,Math.PI/2);
+ }
+ for(const side of [-1,1]){const line=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.25,.55,-2.1),new THREE.Vector3(side*.92,.78,-1.55),new THREE.Vector3(side*1.1,.5,-.2),new THREE.Vector3(side*.9,.72,1.5)]);addMesh(g,new THREE.TubeGeometry(line,18,.025,6,false),rim)}
+ addMesh(g,new THREE.CylinderGeometry(.09,.09,.5,12),carbon,0,.75,2.12,Math.PI/2);
+ // Small mirrors and rear light
+ for(const s of [-1,1]){addMesh(g,new THREE.BoxGeometry(.28,.12,.2),paint,s*.82,1.08,-1.0);addMesh(g,new THREE.BoxGeometry(.06,.18,.55),carbon,s*.72,.92,-1.05)}
+ addMesh(g,new THREE.BoxGeometry(.32,.08,.08),mat(0xff1c2e,.3),0,.62,2.18);
+ return {group:g,wheels,steer:null}
+}
 function clearGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry)o.geometry.dispose();}}
 function buildWorld(){while(trackGroup.children.length){const o=trackGroup.children.pop();if(o.geometry)o.geometry.dispose()}scene.background=new THREE.Color(night?0x030812:track==='desert'?0xd6a86d:track==='city'?0x8195aa:0x8abce0);scene.fog=new THREE.Fog(scene.background,night?130:track==='desert'?180:220,night?430:650);
 const groundMat=track==='desert'?M.sand:track==='city'?M.concrete:M.grass;addMesh(trackGroup,new THREE.PlaneGeometry(700,700),groundMat,0,-.5,0,-Math.PI/2);
@@ -39,7 +72,23 @@ const road=addMesh(trackGroup,new THREE.RingGeometry(R-W/2,R+W/2,200),M.asphalt,
 for(const [r,m] of [[R-W/2+.2,M.white],[R+W/2-.2,M.white],[R-W/2+1,M.red],[R+W/2-1,M.red]]){const line=addMesh(trackGroup,new THREE.RingGeometry(r-.22,r+.22,200),m,0,-.02,0,-Math.PI/2)}
 for(let i=0;i<200;i+=2){const a=i/200*TAU;for(const side of [-1,1]){const r=R+side*(W/2-.6);addMesh(trackGroup,new THREE.BoxGeometry(1.15,.13,.9),i%4?M.white:M.red,Math.cos(a)*r,.02,Math.sin(a)*r,0,-a,0)}}
 for(let j=0;j<12;j++){const x=-8+j*1.45;addMesh(trackGroup,new THREE.BoxGeometry(1.45,.08,1.8),j%2?M.white:M.dark,x,.04,-R)}
-if(track==='stadium'){for(const side of [-1,1]){const stand=addMesh(trackGroup,new THREE.BoxGeometry(120,11,12),mat(0x596879),0,5.1,side*76);for(let row=0;row<5;row++)for(let i=0;i<65;i++){const c=[0xff3b4f,0xffd34e,0xeeeeee,0x2789dd][(i+row)%4];addMesh(trackGroup,new THREE.BoxGeometry(.65,.65,.65),mat(c),-58+i*1.8,2.1+row*1.25,side*(70+row*.9))}}}
+if(track==='stadium'){
+ for(const side of [-1,1]){
+  addMesh(trackGroup,new THREE.BoxGeometry(132,12,17),mat(0x34475c,.82),0,5.8,side*78);
+  for(let row=0;row<7;row++){const y=1.2+row*1.45,z=side*(69+row*2.0);addMesh(trackGroup,new THREE.BoxGeometry(128,.24,1.3),mat(row%2?0x8795a3:0x29384a),0,y,z)}
+  // Instanced spectators: separate heads and coloured torsos, varied like a packed grandstand
+  const count=720,torsoGeo=new THREE.CapsuleGeometry(.19,.48,3,6),headGeo=new THREE.SphereGeometry(.16,8,6);
+  const palettes=[0xe8e8e8,0xe23b4e,0x267bd5,0xf0c33d,0x35a879,0x343d52,0xd68a55,0x8b6ac8];
+  const torsoMeshes=palettes.map(c=>{const im=new THREE.InstancedMesh(torsoGeo,mat(c,.9),count);trackGroup.add(im);return im});
+  const headMesh=new THREE.InstancedMesh(headGeo,mat(0xd8a47c,.9),count);trackGroup.add(headMesh);
+  const dummy=new THREE.Object3D();
+  for(let n=0;n<count;n++){const row=n%7,col=Math.floor(n/7),x=-62+col*.62+(Math.sin(n*12.3)*.18),z=side*(68+row*2.0),y=2.0+row*1.45;
+   dummy.position.set(x,y,z);dummy.rotation.set(0,Math.sin(n*2.1)*.1,0);dummy.updateMatrix();torsoMeshes[n%palettes.length].setMatrixAt(n,dummy.matrix);
+   dummy.position.set(x,y+.48,z);dummy.scale.setScalar(1);dummy.updateMatrix();headMesh.setMatrixAt(n,dummy.matrix);
+  }
+  torsoMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);headMesh.instanceMatrix.needsUpdate=true;
+ }
+}
 if(track==='city'){for(let i=0;i<38;i++){const a=i/38*TAU,x=Math.cos(a)*93,z=Math.sin(a)*93,h=9+(i%5)*4;addMesh(trackGroup,new THREE.BoxGeometry(9,h,10),mat([0x536578,0x687d91,0x9a9fa7][i%3]),x,h/2-.2,z);for(let k=0;k<3;k++)addMesh(trackGroup,new THREE.BoxGeometry(2,.7,.08),mat(0x9fd8f5),x-2+k*2,3+k%2*2,z-5.05)}}
 if(track==='desert'){for(let i=0;i<34;i++){const a=i/34*TAU,x=Math.cos(a)*105,z=Math.sin(a)*105;addMesh(trackGroup,new THREE.DodecahedronGeometry(8+i%4*2,1),mat(i%2?0xb78e59:0xc7a46e),x,-2,z,.2,0,.1)}}
 for(let i=0;i<16;i++){const a=i/16*TAU,x=Math.cos(a)*69,z=Math.sin(a)*69;addMesh(trackGroup,new THREE.CylinderGeometry(.16,.23,13,8),M.metal,x,6.5,z);addMesh(trackGroup,new THREE.BoxGeometry(3,.25,.8),M.white,x,13,z);if(night){const l=new THREE.PointLight(0xffe7bd,2,38);l.position.set(x,12,z);trackGroup.add(l)}}
